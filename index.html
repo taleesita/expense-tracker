@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.84.0-nov27';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.88.0-dec11';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -500,7 +500,108 @@
                 matchMerchant: 'interest',
                 matchAccount: 'td_savings',
             },
+            {
+                id: 'ollie_dogfood', label: 'Ollie (dog food)', merchant: 'Ollie', account: 'reserve_chase',
+                category: 'pets', txnType: 'charge', frequency: 'biweekly', approxAmount: 99.84,
+                matchMerchant: 'ollie',   // amount varies (treats etc.) → no amount warning
+            },
+            {
+                id: 'citizens_mortgage', label: 'Citizens Mortgage', merchant: 'Debit - Citizens Mortgage Payment',
+                account: 'cap1_jcheck', category: 'home_own', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 4913.19, matchMerchant: 'citizens mortgage', fixedAmount: true,   // steady; annual escrow true-up will warn once/yr
+            },
+            {
+                id: 'impact_re', label: 'Impact Real Estate (common charges)', merchant: 'Impact Real Estate Management - Common Charges',
+                account: 'cap1_jcheck', category: 'home_own', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 720.48, matchMerchant: 'impact real', fixedAmount: true,
+            },
+            {
+                id: 'northwestern_life', label: 'Northwestern Mutual (life)', merchant: 'Debit - Northwestern Mutual (Life Insurance)',
+                account: 'cap1_joint_hy', category: 'invest', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 830.32, matchMerchant: 'northwestern', fixedAmount: true,
+            },
+            {
+                id: 'usaa_life_taly', label: 'USAA Life — Taly', merchant: 'USAA Life Insurance (Taly)',
+                account: 'cap1_jcheck', category: 'insurance', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 171.65, matchMerchant: 'usaa life insurance (taly)', fixedAmount: true,
+            },
+            {
+                id: 'usaa_life_doug', label: 'USAA Life — Doug', merchant: 'USAA Life Insurance (Doug)',
+                account: 'cap1_jcheck', category: 'insurance', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 239.15, matchMerchant: 'usaa life insurance (doug)', fixedAmount: true,
+            },
+            {
+                id: 'usaa_auto', label: 'USAA Auto Loan', merchant: 'USAA Auto Loan Payment',
+                account: 'cap1_jcheck', category: 'car_gas', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 290.90, matchMerchant: 'usaa auto', fixedAmount: true,
+            },
+            {
+                id: 'tmobile', label: 'T-Mobile', merchant: 'T-Mobile',
+                account: 'cap1_jcheck', category: 'utilities', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 180.16, matchMerchant: 't-mobile', fixedAmount: true,
+            },
+            {
+                id: 'verizon_fios', label: 'Verizon Fios', merchant: 'Verizon Fios',
+                account: 'cap1_jcheck', category: 'utilities', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 44.99, matchMerchant: 'verizon', fixedAmount: true,
+            },
+            {
+                id: 'coned', label: 'ConEd', merchant: 'Debit - ConEd',
+                account: 'cap1_jcheck', category: 'utilities', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 248, matchMerchant: 'coned',   // usage varies → no warn
+            },
+            {
+                id: 'ny529_noa', label: 'NY 529 — Noa', merchant: 'NY 529 (Noa)',
+                account: 'cap1_joint_hy', category: 'child_invest', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 500, matchMerchant: 'ny 529', fixedAmount: true,
+            },
+            {
+                id: 'fidelity_monthly', label: 'Fidelity transfer (monthly)', merchant: 'Monthly Transfer to Fidelity Investment Account',
+                account: 'cap1_jcheck', category: 'invest', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 1000, matchMerchant: 'monthly transfer to fidelity',   // amount changed over time → no warn
+            },
+            {
+                id: 'peloton_charge', label: 'Peloton', merchant: 'Peloton',
+                account: 'reserve_chase', category: 'fitness', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 49.99, matchMerchant: 'peloton', excludeMatch: 'chase credit', fixedAmount: true,
+            },
+            {
+                id: 'peloton_credit', label: 'Peloton $10 credit', merchant: 'Peloton - Chase Credit',
+                account: 'reserve_chase', category: 'fitness', txnType: 'credit_refund', frequency: 'monthly',
+                approxAmount: 10, matchMerchant: 'peloton - chase credit', fixedAmount: true,
+            },
+            {
+                id: 'apple_icloud', label: 'Apple iCloud', merchant: 'Apple - iCloud',
+                account: 'reserve_chase', category: 'shopping', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 9.99, matchMerchant: 'icloud', fixedAmount: true,
+            },
+            {
+                id: 'anthropic_claude', label: 'Anthropic / Claude', merchant: 'Anthropic - Claude',
+                account: 'united_chase', category: 'utilities', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 108.88, matchMerchant: 'anthropic', fixedAmount: true,
+            },
+            {
+                id: 'usaa_insurance', label: 'USAA Insurance (auto/home)', merchant: 'USAA Insurance Payment',
+                account: 'united_chase', category: 'insurance', txnType: 'charge', frequency: 'monthly',
+                approxAmount: 308.18, matchMerchant: 'usaa insurance', fixedAmount: true,
+            },
         ];
+
+        // Match an in-progress transaction (scanned/emailed receipt or manual entry) to a recurring
+        // item, so the app can verify the amount and clear the right reminder when it's saved.
+        const matchRecurring = (merchant, account) => {
+            if (!merchant) return null;
+            const norm = (s) => (s || '').toLowerCase().replace(/[\s–—\-]+/g, ' ').trim();
+            const m = norm(merchant);
+            for (const rec of RECURRING_TRANSACTIONS) {
+                const key = norm(rec.matchMerchant || '');
+                if (!key || !m.includes(key)) continue;
+                if (rec.excludeMatch && m.includes(norm(rec.excludeMatch))) continue;
+                if (rec.matchAccount && account && account !== rec.matchAccount) continue;
+                return rec;
+            }
+            return null;
+        };
 
         // Check which recurring transactions are overdue based on existing expenses
         const getOverdueRecurring = (expenses) => {
@@ -516,7 +617,8 @@
                     const normalizedMerchant = normalizeMerchant(e.merchant);
                     const merchantMatch = normalizedMerchant.includes(normalizedMatch);
                     const accountMatch = !rec.matchAccount || e.account === rec.matchAccount;
-                    return merchantMatch && accountMatch;
+                    const notExcluded = !rec.excludeMatch || !normalizedMerchant.includes(normalizeMerchant(rec.excludeMatch));
+                    return merchantMatch && accountMatch && notExcluded;
                 });
 
                 // Debug logging for paycheck entries
@@ -549,6 +651,17 @@
                 } else if (rec.frequency === 'biweekly' && daysSince > 16) {
                     isOverdue = true;
                     dueLabel = daysSince > 999 ? 'Never logged' : `Last logged ${daysSince} days ago`;
+                } else if (rec.frequency === 'monthly') {
+                    // Overdue if nothing logged in the current calendar month and it's been >25 days
+                    const hasThisMonth = matches.some(e => {
+                        const d = new Date(e.date || e.timestamp);
+                        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                    });
+                    if (!hasThisMonth && daysSince > 25) {
+                        isOverdue = true;
+                        const monthName = now.toLocaleString('en-US', { month: 'short' });
+                        dueLabel = daysSince > 999 ? 'Never logged' : `${monthName} not yet logged`;
+                    }
                 } else if (rec.frequency === 'monthly_eom') {
                     // Check if last month's interest has been logged
                     const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -695,6 +808,9 @@
             'exxon': 'car_gas',
             'petco': 'pets',
             'petsmart': 'pets',
+            'ollie': 'pets',
+            'myollie': 'pets',
+            'chewy': 'pets',
             'gym': 'fitness',
             'planet fitness': 'fitness',
             'airline': 'travel',
@@ -2941,6 +3057,7 @@
                     const paystubHits = paystubKeywords.filter(re => re.test(text)).length;
                     const isPaystub = paystubHits >= 2;
                     let txnType = null;
+                    let brandCategory = null;
 
 
                     if (isPaystub) {
@@ -3132,11 +3249,29 @@
                         }
                     }
 
+                    // ---- KNOWN BRAND / MERCHANT RECOGNITION ----
+                    // Some receipts show a generic page title (e.g. "Order details") instead of the
+                    // brand name. Match the brand by a keyword anywhere in the scanned text and fix the
+                    // merchant + category. Add entries here to teach the scanner new merchants.
+                    const BRAND_OVERRIDES = [
+                        { test: /\bollie\b|myollie/i, merchant: 'Ollie', category: 'pets' },
+                    ];
+                    if (!isPaystub && !isATMReceipt) {
+                        for (const brand of BRAND_OVERRIDES) {
+                            if (brand.test.test(text)) {
+                                merchant = brand.merchant;
+                                if (brand.category) brandCategory = brand.category;
+                                console.log('Brand recognized:', brand.merchant);
+                                break;
+                            }
+                        }
+                    }
+
                     console.log('OCR parsed:', { merchant, amount, date, isPaystub, isATMReceipt, txnType, detectedCurrency, foreignAmount });
 
                     const cat = isPaystub ? 'work_income'
                         : isATMReceipt ? ((amount === 2700 || amount === 3000) ? 'nutbear' : 'other')
-                        : suggestCategory(merchant);
+                        : (brandCategory || suggestCategory(merchant));
                     return {
                         merchant,
                         amount,
@@ -3736,6 +3871,28 @@
             }, [allExpenses]);
 
             const { scanReceipt, processing } = useOCR();
+
+            // ---- RECURRING MATCH + AMOUNT CHECK ----
+            // When the merchant (typed or from a scanned/emailed receipt) matches a known recurring
+            // charge, verify the amount and let save clear that reminder.
+            const recurringMatch = useMemo(() => matchRecurring(merchant, account), [merchant, account]);
+            const recurCheck = useMemo(() => {
+                if (!recurringMatch) return null;
+                const exp = parseFloat(recurringMatch.approxAmount) || 0;
+                const got = parseFloat(amount) || 0;
+                const diff = +(got - exp).toFixed(2);
+                const variable = !recurringMatch.fixedAmount;
+                let state = 'info';
+                if (got && !variable) state = (Math.abs(diff) > 0.5 && Math.abs(diff) > exp * 0.01) ? 'warn' : 'ok';
+                return { exp, got, diff, variable, state, label: recurringMatch.label };
+            }, [recurringMatch, amount]);
+
+            // On a fresh entry (not editing), adopt the recurring's account + category if blank.
+            useEffect(() => {
+                if (!recurringMatch || isEdit) return;
+                if (!account) setAccount(recurringMatch.account);
+                setCategory(prev => (!prev || prev === 'other') ? recurringMatch.category : prev);
+            }, [recurringMatch, isEdit]);
             const { uploadReceipt, deleteFile, renameFile } = useGoogleDrive(token);
 
             const handleScan = async (file) => {
@@ -4212,6 +4369,8 @@
                     if (isEdit) console.warn('Edit mode but no rowIndex — falling back to add. editExpense:', editExpense);
                     if (!inboxMode) onClose();
                     onAdd(data);
+                    // Logging a matched recurring charge clears its ⏰ reminder.
+                    if (recurringMatch && onDismissReminder) onDismissReminder(recurringMatch.id);
                 }
             };
 
@@ -4651,6 +4810,15 @@
                                                 <div className="text-xs text-gray-400 text-right -mt-1">≈ ${parseFloat(amount).toFixed(2)} USD</div>
                                             )}
                                         </>
+                                    )}
+
+                                    {recurCheck && (
+                                        <div className={`-mt-1 text-xs rounded-lg px-2.5 py-1.5 border ${recurCheck.state === 'warn' ? 'bg-amber-50 border-amber-200 text-amber-800' : recurCheck.state === 'ok' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-sky-50 border-sky-200 text-sky-700'}`}>
+                                            <span className="font-semibold">🔁 {recurCheck.label}</span>
+                                            {recurCheck.state === 'warn' ? ` · $${recurCheck.got.toFixed(2)}, usually $${recurCheck.exp.toFixed(2)} (${recurCheck.diff > 0 ? '+' : ''}${recurCheck.diff.toFixed(2)})`
+                                                : recurCheck.state === 'ok' ? ` · ✓ matches usual $${recurCheck.exp.toFixed(2)}`
+                                                : recurCheck.exp ? ` · usual ~$${recurCheck.exp.toFixed(2)}` : ''}
+                                        </div>
                                     )}
 
                                     {txnType === 'charge' && tcApplied && (
