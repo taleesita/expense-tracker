@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.88.0-dec11';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.90.0-dec12';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -652,12 +652,19 @@
                     isOverdue = true;
                     dueLabel = daysSince > 999 ? 'Never logged' : `Last logged ${daysSince} days ago`;
                 } else if (rec.frequency === 'monthly') {
-                    // Overdue if nothing logged in the current calendar month and it's been >25 days
+                    // Overdue if not logged this calendar month AND we've reached its usual due day.
                     const hasThisMonth = matches.some(e => {
                         const d = new Date(e.date || e.timestamp);
                         return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
                     });
-                    if (!hasThisMonth && daysSince > 25) {
+                    // The charge posts on a business day. Take its usual (earliest) day-of-month and,
+                    // for THIS month, roll forward past any weekend — so a bill that drifts across the
+                    // 12th–15th by weekday only nags once this month's actual business day has arrived.
+                    const recentDays = matches.slice(0, 6).map(e => new Date(e.date || e.timestamp).getDate());
+                    const nominalDay = recentDays.length ? Math.min(...recentDays) : 1;
+                    const dueThisMonth = new Date(now.getFullYear(), now.getMonth(), nominalDay);
+                    while (dueThisMonth.getDay() === 0 || dueThisMonth.getDay() === 6) dueThisMonth.setDate(dueThisMonth.getDate() + 1);
+                    if (!hasThisMonth && (now >= dueThisMonth || daysSince > 40)) {
                         isOverdue = true;
                         const monthName = now.toLocaleString('en-US', { month: 'short' });
                         dueLabel = daysSince > 999 ? 'Never logged' : `${monthName} not yet logged`;
