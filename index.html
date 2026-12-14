@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.90.0-dec12';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.91.0-dec14';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -657,11 +657,15 @@
                         const d = new Date(e.date || e.timestamp);
                         return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
                     });
-                    // The charge posts on a business day. Take its usual (earliest) day-of-month and,
-                    // for THIS month, roll forward past any weekend — so a bill that drifts across the
-                    // 12th–15th by weekday only nags once this month's actual business day has arrived.
-                    const recentDays = matches.slice(0, 6).map(e => new Date(e.date || e.timestamp).getDate());
-                    const nominalDay = recentDays.length ? Math.min(...recentDays) : 1;
+                    // The charge posts on a business day. Use the MEDIAN day-of-month across recent
+                    // occurrences (robust to one-off early/late entries), then for THIS month roll it
+                    // forward past any weekend — so a bill only nags once its actual business day arrives.
+                    const recentDays = matches.slice(0, 6).map(e => new Date(e.date || e.timestamp).getDate()).sort((a, b) => a - b);
+                    let nominalDay = 1;
+                    if (recentDays.length) {
+                        const mid = Math.floor(recentDays.length / 2);
+                        nominalDay = recentDays.length % 2 ? recentDays[mid] : Math.round((recentDays[mid - 1] + recentDays[mid]) / 2);
+                    }
                     const dueThisMonth = new Date(now.getFullYear(), now.getMonth(), nominalDay);
                     while (dueThisMonth.getDay() === 0 || dueThisMonth.getDay() === 6) dueThisMonth.setDate(dueThisMonth.getDate() + 1);
                     if (!hasThisMonth && (now >= dueThisMonth || daysSince > 40)) {
