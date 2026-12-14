@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.92.0-dec14';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.93.0-dec14';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -3268,6 +3268,12 @@
                     // merchant + category. Add entries here to teach the scanner new merchants.
                     const BRAND_OVERRIDES = [
                         { test: /\bollie\b|myollie/i, merchant: 'Ollie', category: 'pets' },
+                        // Recurring-charge receipts she forwards in — map the brand to its canonical
+                        // merchant so the entry matches the recurring reminder and clears it on save.
+                        { test: /fidelity/i, merchant: 'Monthly Transfer to Fidelity Investment Account', category: 'invest' },
+                        { test: /verizon/i, merchant: 'Verizon Fios', category: 'utilities' },
+                        { test: /t[\s-]?mobile/i, merchant: 'T-Mobile', category: 'utilities' },
+                        { test: /peloton/i, merchant: 'Peloton', category: 'fitness' },
                     ];
                     if (!isPaystub && !isATMReceipt) {
                         for (const brand of BRAND_OVERRIDES) {
@@ -9194,9 +9200,22 @@
             const displayExpensesApp = useMemo(() => expenses.filter(e => !e._balanceOnly), [expenses]);
             const merchantAccountMap = useMemo(() => buildMerchantAccountMap(displayExpensesApp), [displayExpensesApp]);
             const overdueRecurring = useMemo(() => getOverdueRecurring(displayExpensesApp), [displayExpensesApp, quarterlyLockVersion]);
+            // A forwarded receipt already sitting in the inbox for a recurring item makes its "+ Log"
+            // reminder redundant — reviewing the receipt IS logging it. Suppress the reminder so the
+            // forwarded charge is a single thing (the receipt), not a reminder + an inbox entry.
+            const reminderHasPendingReceipt = (rec) => {
+                const n = (s) => (s || '').toLowerCase().replace(/[\s–—\-]+/g, ' ');
+                const keys = [rec.matchMerchant, ...(rec.matchAlt || [])].filter(Boolean).map(n);
+                return inboxItems.some(it => {
+                    const hay = n(it.subject) + ' ' + n(it.from);
+                    return keys.some(k => k && hay.includes(k));
+                });
+            };
             const visibleReminders = overdueRecurring.filter(r => {
                 // User-specific reminders: only show to the intended user
                 if (r.forUser && user?.name !== r.forUser) return false;
+                // Hide if a matching forwarded receipt is already waiting in the inbox.
+                if (!r._isEOQ && reminderHasPendingReceipt(r)) return false;
                 const dismissedAt = dismissedReminders[r.id];
                 if (!dismissedAt) return true;
                 if (r._isEOQ) return false; // EOQ review: dismiss is permanent (until next quarter)
