@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.93.0-dec14';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.94.0-dec14';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -9052,6 +9052,8 @@
             const { expenses, setExpenses, loading, fetchExpenses, appendExpense, updateExpense, batchUpdateExpenses, deleteExpense, writeReconcileCell, batchWriteReconcile, writeTravelCreditCell, writeBenefitTagCell, apiError } = useGoogleSheets(token);
             const { push: pushUndo, undo: undoAction, canUndo } = useUndoStack();
             const { inboxItems, inboxLoading, fetchInbox, markInboxItem, ocrCacheRef, inFlightRowsRef } = useInbox(token);
+            // Bumped when a pending receipt finishes background OCR, so reminder suppression re-evaluates.
+            const [ocrVersion, setOcrVersion] = useState(0);
 
             // Hash-based routing: #home, #all, #cards/amazon_chase, #banks/cap1_jcheck, #review
             const parseHash = () => {
@@ -9203,11 +9205,15 @@
             // A forwarded receipt already sitting in the inbox for a recurring item makes its "+ Log"
             // reminder redundant — reviewing the receipt IS logging it. Suppress the reminder so the
             // forwarded charge is a single thing (the receipt), not a reminder + an inbox entry.
+            void ocrVersion; // referenced so this recomputes once background OCR fills the cache
             const reminderHasPendingReceipt = (rec) => {
                 const n = (s) => (s || '').toLowerCase().replace(/[\s–—\-]+/g, ' ');
                 const keys = [rec.matchMerchant, ...(rec.matchAlt || [])].filter(Boolean).map(n);
                 return inboxItems.some(it => {
-                    const hay = n(it.subject) + ' ' + n(it.from);
+                    const ocr = ocrCacheRef.current[it.fileId];
+                    // Match on the email subject/sender AND the OCR'd merchant + body, so a receipt
+                    // whose subject hides the brand still links once it's been scanned.
+                    const hay = n(it.subject) + ' ' + n(it.from) + ' ' + n(ocr && ocr.merchant) + ' ' + n(ocr && ocr.fullText);
                     return keys.some(k => k && hay.includes(k));
                 });
             };
@@ -9587,6 +9593,7 @@
                             const result = await inboxScanReceipt(file);
                             if (result && !cancelled) {
                                 ocrCacheRef.current[item.fileId] = result;
+                                setOcrVersion(v => v + 1); // re-evaluate reminder suppression with the OCR'd merchant
                             }
                         } catch (err) {
                             console.error('Background OCR failed for', item.fileId, err);
