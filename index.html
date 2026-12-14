@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.91.0-dec14';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.92.0-dec14';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -558,7 +558,7 @@
             {
                 id: 'fidelity_monthly', label: 'Fidelity transfer (monthly)', merchant: 'Monthly Transfer to Fidelity Investment Account',
                 account: 'cap1_jcheck', category: 'invest', txnType: 'charge', frequency: 'monthly',
-                approxAmount: 1000, matchMerchant: 'monthly transfer to fidelity',   // amount changed over time → no warn
+                approxAmount: 1000, matchMerchant: 'monthly transfer to fidelity', matchAlt: ['fidelity'],   // amount changed over time → no warn
             },
             {
                 id: 'peloton_charge', label: 'Peloton', merchant: 'Peloton',
@@ -594,8 +594,10 @@
             const norm = (s) => (s || '').toLowerCase().replace(/[\s–—\-]+/g, ' ').trim();
             const m = norm(merchant);
             for (const rec of RECURRING_TRANSACTIONS) {
-                const key = norm(rec.matchMerchant || '');
-                if (!key || !m.includes(key)) continue;
+                // Match the exact merchant label OR any looser alias (matchAlt), so a forwarded
+                // receipt that OCRs to just the brand name (e.g. "Fidelity") still connects.
+                const keys = [rec.matchMerchant, ...(rec.matchAlt || [])].filter(Boolean).map(norm);
+                if (!keys.length || !keys.some(k => m.includes(k))) continue;
                 if (rec.excludeMatch && m.includes(norm(rec.excludeMatch))) continue;
                 if (rec.matchAccount && account && account !== rec.matchAccount) continue;
                 return rec;
@@ -3894,7 +3896,12 @@
                 const diff = +(got - exp).toFixed(2);
                 const variable = !recurringMatch.fixedAmount;
                 let state = 'info';
-                if (got && !variable) state = (Math.abs(diff) > 0.5 && Math.abs(diff) > exp * 0.01) ? 'warn' : 'ok';
+                if (got && exp) {
+                    const onTarget = Math.abs(diff) <= 0.5 || Math.abs(diff) <= exp * 0.01;
+                    // On-target always confirms with a green check (even variable bills).
+                    // Off-target warns only for fixed bills; variable ones just note the usual amount.
+                    state = onTarget ? 'ok' : (variable ? 'info' : 'warn');
+                }
                 return { exp, got, diff, variable, state, label: recurringMatch.label };
             }, [recurringMatch, amount]);
 
