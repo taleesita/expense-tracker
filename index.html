@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.95.0-dec21';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.96.0-dec21';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -9434,56 +9434,69 @@
 
             const handleSplitExpense = async (parentExpense, splitRows) => {
                 if (!token) return;
-                setIsSaving(true);
-                // Save scroll position so we can restore it after the data refreshes
+                pushUndo(expenses);
                 const scrollEl = scrollContainerRef?.current || document.scrollingElement || document.documentElement;
                 const savedScroll = scrollEl ? scrollEl.scrollTop : 0;
-                try {
-                    pushUndo(expenses);
-                    // 1. Delete the existing row(s). A re-split (editing a split group) clears ALL its
-                    //    current child rows; a fresh split clears the single parent row.
-                    const base = parentExpense.children ? parentExpense.children[0] : parentExpense;
-                    const rowsToClear = parentExpense.children ? parentExpense.children.map(c => c.rowIndex) : [parentExpense.rowIndex];
+                const base = parentExpense.children ? parentExpense.children[0] : parentExpense;
+                const oldChildren = parentExpense.children ? [...parentExpense.children] : [];
+                const usedOld = new Array(oldChildren.length).fill(false);
+                const total = splitRows.length;
+                // Per new piece: REUSE an unchanged old child row (same amount → keeps its reconcile
+                // status in cols J/K) by just renumbering its tag, or APPEND a fresh row.
+                const ops = splitRows.map((sr, i) => {
+                    const amt = parseFloat(sr.amount);
+                    const merchantWithTag = `${sr.merchant} [${i + 1}/${total}]`;
+                    let m = -1;
+                    for (let j = 0; j < oldChildren.length; j++) {
+                        if (usedOld[j]) continue;
+                        if (Math.abs((parseFloat(oldChildren[j].amount) || 0) - amt) < 0.005) { m = j; break; }
+                    }
+                    if (m >= 0) { usedOld[m] = true; return { reuseRow: oldChildren[m].rowIndex, merchant: merchantWithTag }; }
+                    return { append: true, merchant: merchantWithTag, amount: amt };
+                });
+                const rowsToClear = parentExpense.children
+                    ? oldChildren.filter((c, j) => !usedOld[j]).map(c => c.rowIndex)
+                    : [parentExpense.rowIndex];
+                const toAppend = ops.filter(o => o.append);
+
+                // Run the sheet writes in the background queue so the modal closes immediately and the
+                // app stays usable while it saves.
+                enqueueBgSave('split', async () => {
+                    // 1. Clear removed/changed rows.
                     for (const ri of rowsToClear) {
                         await fetch(
                             `https://sheets.googleapis.com/v4/spreadsheets/${getSheetId()}/values/${encodeURIComponent(SHEET_TAB)}!A${ri}:M${ri}?valueInputOption=USER_ENTERED`,
-                            {
-                                method: 'PUT',
-                                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ values: [["", "", "", "", "", "", "", "", "", "", "", "", ""]] })
-                            }
+                            { method: 'PUT', headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [["", "", "", "", "", "", "", "", "", "", "", "", ""]] }) }
                         );
                     }
-                    // 2. Append each split row with [N/M] merchant suffix
-                    const total = splitRows.length;
-                    for (let i = 0; i < splitRows.length; i++) {
-                        const sr = splitRows[i];
-                        const merchantWithTag = `${sr.merchant} [${i + 1}/${total}]`;
-                        const isLast = i === splitRows.length - 1;
+                    // 2. Reused rows: rewrite only the merchant tag (col D) — amount + reconcile stay put.
+                    for (const op of ops) {
+                        if (op.reuseRow) {
+                            await fetch(
+                                `https://sheets.googleapis.com/v4/spreadsheets/${getSheetId()}/values/${encodeURIComponent(SHEET_TAB)}!D${op.reuseRow}?valueInputOption=USER_ENTERED`,
+                                { method: 'PUT', headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[op.merchant]] }) }
+                            );
+                        }
+                    }
+                    // 3. Append the genuinely new pieces.
+                    for (const op of toAppend) {
                         await appendExpense({
-                            merchant: merchantWithTag,
-                            amount: parseFloat(sr.amount),
+                            merchant: op.merchant,
+                            amount: op.amount,
                             category: base.category,
                             account: base.account,
                             txnType: base.txnType,
                             receipt: base.receipt || parentExpense.receipt || '',
                             date: base.date || parentExpense.date,
                             person: base.person || '',
-                        }, { skipRefresh: !isLast });
+                        }, { skipRefresh: true });
                     }
-                    // Restore scroll position after React re-renders with new data
-                    requestAnimationFrame(() => {
-                        if (scrollEl) scrollEl.scrollTop = savedScroll;
-                    });
-                    setToast(`Split into ${total} entries`);
-                    setTimeout(() => setToast(''), 3000);
-                } catch (err) {
-                    console.error('Split failed:', err);
-                    setToast('Split failed: ' + err.message);
-                    setTimeout(() => setToast(''), 5000);
-                } finally {
-                    setIsSaving(false);
-                }
+                    // 4. One refresh so reused-row renames + appends all appear together.
+                    await fetchExpenses(true);
+                    requestAnimationFrame(() => { if (scrollEl) scrollEl.scrollTop = savedScroll; });
+                });
+                setToast(`Splitting into ${total}…`);
+                setTimeout(() => setToast(''), 2500);
             };
 
             const [mtaSaving, setMtaSaving] = useState(false);
