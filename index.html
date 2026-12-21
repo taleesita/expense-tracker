@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.94.0-dec14';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.95.0-dec21';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -3647,10 +3647,15 @@
                                     {!hideAccount && account && <span className="font-medium" style={{ color: account.color }}>{account.shortName}</span>}
                                 </div>
                             </div>
-                            <div className="text-right flex-shrink-0">
+                            <div className="text-right flex-shrink-0 flex items-center gap-1.5">
                                 <span className={`font-semibold text-sm ${isPaymentOrTransfer ? 'text-gray-500' : isInflow ? 'text-green-600' : 'text-red-600'}`}>
                                     {isPaymentOrTransfer ? '' : isInflow ? '+' : '-'}${fmt(item.amount)}
                                 </span>
+                                {onSplit && (
+                                    <button onClick={(e) => { e.stopPropagation(); onSplit(item); }} title="Edit split" className="p-1 text-purple-400 hover:text-purple-600">
+                                        <ScissorsIcon size={14} />
+                                    </button>
+                                )}
                             </div>
                         </div>
                         {item.children.map(child => (
@@ -5347,13 +5352,19 @@
             const [rows, setRows] = useState([{ amount: '', merchant: '' }, { amount: '', merchant: '' }]);
             const [error, setError] = useState('');
 
+            const isResplit = !!(expense && expense.children);
             useEffect(() => {
                 if (isOpen && expense) {
-                    // Pre-fill with 2 rows, amounts empty, merchant copied from parent
-                    setRows([
-                        { amount: '', merchant: expense.merchant },
-                        { amount: '', merchant: expense.merchant },
-                    ]);
+                    if (expense.children) {
+                        // Editing an existing split — pre-fill rows from the current pieces.
+                        setRows(expense.children.map(c => ({ amount: String(c.amount), merchant: c.merchant })));
+                    } else {
+                        // Fresh split: 2 rows, amounts empty, merchant copied from parent.
+                        setRows([
+                            { amount: '', merchant: expense.merchant },
+                            { amount: '', merchant: expense.merchant },
+                        ]);
+                    }
                     setError('');
                 }
             }, [isOpen, expense]);
@@ -5399,13 +5410,13 @@
                     <div className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
                         <div className="flex justify-between items-center mb-4">
                             <h2 className="text-lg font-bold flex items-center gap-2">
-                                <ScissorsIcon size={20} /> Split Expense
+                                <ScissorsIcon size={20} /> {isResplit ? 'Edit Split' : 'Split Expense'}
                             </h2>
                             <button onClick={onClose} className="p-1"><XIcon size={20} /></button>
                         </div>
 
                         <div className="bg-gray-50 rounded-lg p-3 mb-4">
-                            <div className="text-sm text-gray-600">Splitting:</div>
+                            <div className="text-sm text-gray-600">{isResplit ? 'Re-splitting:' : 'Splitting:'}</div>
                             <div className="font-semibold">{expense.merchant}</div>
                             <div className="text-lg font-bold text-red-600">-${fmt(parentAmount)}</div>
                             <div className="text-xs text-gray-400">{expense.date}</div>
@@ -9429,15 +9440,20 @@
                 const savedScroll = scrollEl ? scrollEl.scrollTop : 0;
                 try {
                     pushUndo(expenses);
-                    // 1. Delete the parent row (clear ALL columns so it doesn't linger as balance-only)
-                    await fetch(
-                        `https://sheets.googleapis.com/v4/spreadsheets/${getSheetId()}/values/${encodeURIComponent(SHEET_TAB)}!A${parentExpense.rowIndex}:I${parentExpense.rowIndex}?valueInputOption=USER_ENTERED`,
-                        {
-                            method: 'PUT',
-                            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ values: [["", "", "", "", "", "", "", "", ""]] })
-                        }
-                    );
+                    // 1. Delete the existing row(s). A re-split (editing a split group) clears ALL its
+                    //    current child rows; a fresh split clears the single parent row.
+                    const base = parentExpense.children ? parentExpense.children[0] : parentExpense;
+                    const rowsToClear = parentExpense.children ? parentExpense.children.map(c => c.rowIndex) : [parentExpense.rowIndex];
+                    for (const ri of rowsToClear) {
+                        await fetch(
+                            `https://sheets.googleapis.com/v4/spreadsheets/${getSheetId()}/values/${encodeURIComponent(SHEET_TAB)}!A${ri}:M${ri}?valueInputOption=USER_ENTERED`,
+                            {
+                                method: 'PUT',
+                                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ values: [["", "", "", "", "", "", "", "", "", "", "", "", ""]] })
+                            }
+                        );
+                    }
                     // 2. Append each split row with [N/M] merchant suffix
                     const total = splitRows.length;
                     for (let i = 0; i < splitRows.length; i++) {
@@ -9447,12 +9463,12 @@
                         await appendExpense({
                             merchant: merchantWithTag,
                             amount: parseFloat(sr.amount),
-                            category: parentExpense.category,
-                            account: parentExpense.account,
-                            txnType: parentExpense.txnType,
-                            receipt: parentExpense.receipt || '',
-                            date: parentExpense.date,
-                            person: parentExpense.person || '',
+                            category: base.category,
+                            account: base.account,
+                            txnType: base.txnType,
+                            receipt: base.receipt || parentExpense.receipt || '',
+                            date: base.date || parentExpense.date,
+                            person: base.person || '',
                         }, { skipRefresh: !isLast });
                     }
                     // Restore scroll position after React re-renders with new data
