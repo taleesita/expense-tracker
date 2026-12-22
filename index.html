@@ -65,7 +65,7 @@
         firebase.initializeApp(FB_CONFIG);
         const expenseAuth = firebase.auth();
         const REAL_SHEET_ID = '1mQOhxJPqNWZm7krsE9BwNcqH8Wo3NRC36OAZRiY6gM0';
-        const APP_VERSION = 'v4.96.0-dec21';  // visible in UI so we can confirm which code is live
+        const APP_VERSION = 'v4.97.0-dec21';  // visible in UI so we can confirm which code is live
         // Google Identity Services (GIS) OAuth client — fetches the Sheets/Drive access token DIRECTLY,
         // bypassing Firebase's hidden auth frame that some browsers (e.g. Arc) block with
         // "operation-not-supported-in-this-environment". Firebase still handles identity (who you are).
@@ -508,7 +508,7 @@
             {
                 id: 'citizens_mortgage', label: 'Citizens Mortgage', merchant: 'Debit - Citizens Mortgage Payment',
                 account: 'cap1_jcheck', category: 'home_own', txnType: 'charge', frequency: 'monthly',
-                approxAmount: 4913.19, matchMerchant: 'citizens mortgage', fixedAmount: true,   // steady; annual escrow true-up will warn once/yr
+                approxAmount: 5200.85, matchMerchant: 'citizens mortgage', fixedAmount: true,   // new amount as of Dec 2026; annual escrow true-up will warn once/yr
             },
             {
                 id: 'impact_re', label: 'Impact Real Estate (common charges)', merchant: 'Impact Real Estate Management - Common Charges',
